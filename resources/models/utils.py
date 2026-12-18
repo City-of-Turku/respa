@@ -469,9 +469,10 @@ def format_dt_range_alt(language: str, begin, end) -> str:
     return res
 
 
-def build_reservations_ical_file(reservations):
+def build_reservations_ical_file(reservations, include_reserver=True):
     """
-    Return iCalendar file containing given reservations
+    Return iCalendar file containing given reservations.
+    Reserver's name and email are left out if include_reserver is False.
     """
 
     cal = Calendar()
@@ -489,7 +490,7 @@ def build_reservations_ical_file(reservations):
 
         event['summary'] = vText(reservation.resource.name)
 
-        if reservation.reserver_email_address:
+        if include_reserver and reservation.reserver_email_address:
             attendee = vCalAddress(f'MAILTO:{reservation.reserver_email_address}')
             attendee.params['cn'] = vText(reservation.reserver_name)
             event.add('attendee', attendee, encode=0)

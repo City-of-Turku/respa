@@ -4,11 +4,14 @@ import pytest
 import arrow
 from django.core.exceptions import ValidationError
 from django.utils.translation import activate
-from django.test import TestCase
+from django.core import mail
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from freezegun import freeze_time
 
+from notifications.models import NotificationTemplate, NotificationType
 from resources.enums import UnitAuthorizationLevel
+from resources.models.utils import build_reservations_ical_file
 from resources.models import (
     Day,
     Period,
@@ -224,3 +227,99 @@ def test_reservation_notification_template_takes_place_virtually(resource_in_uni
         assert 'virtual_address' in context
     else:
         assert 'virtual_address' not in context
+
+
+STAFF_PERSONAL_DATA_KEYS = (
+    'reserver_name', 'reserver_email_address', 'reserver_phone_number',
+    'reserver_address_street', 'reserver_address_zip', 'reserver_address_city',
+    'billing_first_name', 'billing_last_name', 'billing_email_address',
+    'billing_phone_number', 'billing_address_street', 'billing_address_zip',
+    'billing_address_city', 'comments', 'staff_name',
+)
+
+
+def _personal_reservation(resource, user):
+    tz = timezone.get_current_timezone()
+    begin = tz.localize(datetime.datetime(2115, 6, 1, 8, 0, 0))
+    return Reservation.objects.create(
+        resource=resource, user=user, begin=begin, end=begin + datetime.timedelta(hours=1),
+        reserver_name='Secret Reserver', reserver_email_address='secret@example.com',
+        reserver_phone_number='0401234567', billing_first_name='Bill', billing_email_address='bill@example.com',
+        comments='private comment',
+    )
+
+
+@override_settings(VARAAMO_URL='https://varaamo.example.com')
+@pytest.mark.parametrize('notification_type', (
+    NotificationType.RESERVATION_REQUESTED_OFFICIAL,
+    NotificationType.RESERVATION_CREATED_OFFICIAL,
+    NotificationType.RESERVATION_CREATED_WITH_ACCESS_CODE_OFFICIAL,
+    NotificationType.RESERVATION_MODIFIED_OFFICIAL,
+    NotificationType.RESERVATION_CANCELLED_OFFICIAL,
+))
+@pytest.mark.django_db
+def test_staff_notification_context_has_no_personal_data(resource_in_unit, user, notification_type):
+    user.is_staff = True
+    reservation = _personal_reservation(resource_in_unit, user)
+
+    context = reservation.get_notification_context('fi', notification_type=notification_type)
+
+    for key in STAFF_PERSONAL_DATA_KEYS:
+        assert key not in context
+    assert context['resource'] == resource_in_unit.name
+    assert context['unit'] == resource_in_unit.unit.name
+    assert 'begin' in context and 'end' in context
+    assert context['varaamo_url'] == 'https://varaamo.example.com'
+
+
+@pytest.mark.parametrize('notification_type', (
+    NotificationType.RESERVATION_CREATED,
+    NotificationType.RESERVATION_REQUESTED,
+    NotificationType.RESERVATION_CREATED_BY_OFFICIAL,
+))
+@pytest.mark.django_db
+def test_reserver_notification_context_keeps_personal_data(resource_in_unit, user, notification_type):
+    reservation = _personal_reservation(resource_in_unit, user)
+
+    context = reservation.get_notification_context('fi', notification_type=notification_type)
+
+    assert context['reserver_name'] == 'Secret Reserver'
+    assert context['reserver_email_address'] == 'secret@example.com'
+    assert context['reserver_phone_number'] == '0401234567'
+    assert context['billing_first_name'] == 'Bill'
+    assert 'varaamo_url' not in context
+
+
+@pytest.mark.django_db
+def test_ical_file_personal_data_only_for_reserver(resource_in_unit, user):
+    reservation = _personal_reservation(resource_in_unit, user)
+
+    staff_ics = build_reservations_ical_file([reservation], include_reserver=False).decode()
+    reserver_ics = build_reservations_ical_file([reservation]).decode()
+
+    for value in ('Secret Reserver', 'secret@example.com', '0401234567', 'ATTENDEE'):
+        assert value not in staff_ics
+    assert 'secret@example.com' in reserver_ics
+    assert 'Secret Reserver' in reserver_ics
+
+
+@override_settings(RESPA_MAILS_ENABLED=True)
+@pytest.mark.django_db
+def test_notify_staff_about_reservation_ics_has_no_personal_data(resource_in_unit, user):
+    resource_in_unit.resource_staff_emails = ['staff@turku.fi']
+    resource_in_unit.save()
+    NotificationTemplate.objects.language('fi').create(
+        type=NotificationType.RESERVATION_CREATED_OFFICIAL, is_default_template=True,
+        short_message='short', subject='subject', body='Go to Varaamo.',
+    )
+    reservation = _personal_reservation(resource_in_unit, user)
+
+    reservation.notify_staff_about_reservation(NotificationType.RESERVATION_CREATED_OFFICIAL)
+
+    assert len(mail.outbox) == 1
+    _, ics, _ = mail.outbox[0].attachments[0]
+    ics = ics.decode() if isinstance(ics, bytes) else ics
+    assert 'UID:respa_reservation_' in ics
+    assert 'secret@example.com' not in ics
+    assert 'Secret Reserver' not in ics
+    assert 'secret@example.com' not in mail.outbox[0].body

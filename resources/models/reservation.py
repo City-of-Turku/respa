@@ -46,6 +46,21 @@ RESERVATION_EXTRA_FIELDS = ('reserver_name', 'reserver_phone_number', 'reserver_
                             'require_workstation', 'private_event', 'host_name', 'reservation_extra_questions', 'home_municipality'
                             ) + RESERVATION_BILLING_FIELDS
 
+# Staff notifications must not contain personal data of the reserver.
+STAFF_NOTIFICATION_TYPES = (
+    NotificationType.RESERVATION_REQUESTED_OFFICIAL,
+    NotificationType.RESERVATION_CREATED_OFFICIAL,
+    NotificationType.RESERVATION_CREATED_WITH_ACCESS_CODE_OFFICIAL,
+    NotificationType.RESERVATION_MODIFIED_OFFICIAL,
+    NotificationType.RESERVATION_CANCELLED_OFFICIAL,
+)
+
+STAFF_NOTIFICATION_EXCLUDED_CONTEXT_KEYS = (
+    'reserver_name', 'reserver_email_address', 'reserver_phone_number',
+    'reserver_address_street', 'reserver_address_zip', 'reserver_address_city',
+    'comments', 'staff_name',
+) + RESERVATION_BILLING_FIELDS
+
 
 class ReservationQuerySet(models.QuerySet):
     def current(self):
@@ -722,6 +737,12 @@ class Reservation(ModifiableModel):
                     **extra_context
                 }
             })
+
+        if notification_type in STAFF_NOTIFICATION_TYPES:
+            for key in STAFF_NOTIFICATION_EXCLUDED_CONTEXT_KEYS:
+                context.pop(key, None)
+            if settings.VARAAMO_URL:
+                context['varaamo_url'] = settings.VARAAMO_URL
         return context
 
     def get_notification_template(self, notification_type):
@@ -801,7 +822,7 @@ class Reservation(ModifiableModel):
 
     def notify_staff_about_reservation(self, notification):
         if self.resource.resource_staff_emails:
-            attachment = ('reservation.ics', build_reservations_ical_file([self]), 'text/calendar')
+            attachment = ('reservation.ics', build_reservations_ical_file([self], include_reserver=False), 'text/calendar')
             for email in self.resource.resource_staff_emails:
                 self.send_reservation_mail(notification, staff_email=email, attachments=[attachment])
         else:
