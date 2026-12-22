@@ -1,6 +1,6 @@
 # Docker image for Respa
 FROM node:18-alpine AS nodebase
-FROM python:3.9-slim-bullseye AS pythonbase
+FROM python:3.9-slim-bookworm AS pythonbase
 
 FROM nodebase AS respa_admin_deps
 WORKDIR /app
@@ -26,7 +26,7 @@ WORKDIR /srv/app
 COPY --from=respa_admin_builder /app/static /srv/app/respa_admin/static
 COPY . .
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends build-essential netcat gettext python-dev libpq-dev gdal-bin \
+    && apt-get install -y --no-install-recommends build-essential netcat-openbsd gettext python3-dev libpq-dev gdal-bin \
     && rm -rf /var/lib/apt/lists/*
 
 RUN pip install --upgrade pip --no-cache-dir \
