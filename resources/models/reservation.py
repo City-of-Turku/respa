@@ -23,6 +23,7 @@ from .base import ModifiableModel, NameIdentifiedModel
 from .resource import generate_access_code, validate_access_code
 from .resource import Resource
 from .utils import (
+    get_non_turku_emails,
     get_dt, save_dt, is_valid_time_slot, humanize_duration, send_respa_mail, send_respa_sms,
     DEFAULT_LANG, localize_datetime, format_dt_range, format_dt_range_alt, build_reservations_ical_file,
     get_order_quantity, get_order_tax_price, get_order_pretax_price, get_payment_requested_waiting_time,
@@ -45,6 +46,21 @@ RESERVATION_EXTRA_FIELDS = ('reserver_name', 'reserver_phone_number', 'reserver_
                             'number_of_participants', 'participants', 'reserver_email_address', 'require_assistance',
                             'require_workstation', 'private_event', 'host_name', 'reservation_extra_questions', 'home_municipality'
                             ) + RESERVATION_BILLING_FIELDS
+
+# Staff notifications must not contain personal data of the reserver.
+STAFF_NOTIFICATION_TYPES = (
+    NotificationType.RESERVATION_REQUESTED_OFFICIAL,
+    NotificationType.RESERVATION_CREATED_OFFICIAL,
+    NotificationType.RESERVATION_CREATED_WITH_ACCESS_CODE_OFFICIAL,
+    NotificationType.RESERVATION_MODIFIED_OFFICIAL,
+    NotificationType.RESERVATION_CANCELLED_OFFICIAL,
+)
+
+STAFF_NOTIFICATION_EXCLUDED_CONTEXT_KEYS = (
+    'reserver_name', 'reserver_email_address', 'reserver_phone_number',
+    'reserver_address_street', 'reserver_address_zip', 'reserver_address_city',
+    'comments', 'staff_name',
+) + RESERVATION_BILLING_FIELDS
 
 
 class ReservationQuerySet(models.QuerySet):
@@ -722,6 +738,12 @@ class Reservation(ModifiableModel):
                     **extra_context
                 }
             })
+
+        if notification_type in STAFF_NOTIFICATION_TYPES:
+            for key in STAFF_NOTIFICATION_EXCLUDED_CONTEXT_KEYS:
+                context.pop(key, None)
+            if settings.VARAAMO_URL:
+                context['varaamo_url'] = settings.VARAAMO_URL
         return context
 
     def get_notification_template(self, notification_type):
@@ -801,7 +823,11 @@ class Reservation(ModifiableModel):
 
     def notify_staff_about_reservation(self, notification):
         if self.resource.resource_staff_emails:
-            attachment = ('reservation.ics', build_reservations_ical_file([self]), 'text/calendar')
+            external = get_non_turku_emails(self.resource.resource_staff_emails)
+            if external:
+                logger.warning('Resource %s staff notification addresses outside @turku.fi: %s',
+                               self.resource_id, ', '.join(external))
+            attachment = ('reservation.ics', build_reservations_ical_file([self], include_reserver=False), 'text/calendar')
             for email in self.resource.resource_staff_emails:
                 self.send_reservation_mail(notification, staff_email=email, attachments=[attachment])
         else:

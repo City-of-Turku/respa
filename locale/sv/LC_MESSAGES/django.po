@@ -2263,3 +2263,11 @@ msgstr "Okänd inloggningsmetod"
 
 msgid "Upload SVG file or paste SVG code."
 msgstr "Ladda upp SVG-fil eller klistra in SVG-kod."
+
+#, python-format
+msgid ""
+"Staff notification e-mails may contain personal data and must only be sent "
+"to @turku.fi addresses. Check these addresses: %(emails)s"
+msgstr ""
+"Personalens meddelanden kan innehålla personuppgifter och får endast skickas "
+"till @turku.fi-adresser. Kontrollera dessa adresser: %(emails)s"

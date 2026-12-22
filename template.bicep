@@ -170,6 +170,7 @@ param apiAppSettings object = {
   // TURKU_API_KEY: turkuApiKey
   TUNNISTAMO_BASE_URL: tunnistamoBaseUrl
   USE_DJANGO_DEFAULT_EMAIL: 1
+  VARAAMO_URL: uiUrl
   USE_SWAGGER_OPENAPI_VIEW: useSwaggerOpenApiView
   USE_RESPA_EXCHANGE: 0
   // WEBSITES_ENABLE_APP_SERVICE_STORAGE: 'false'

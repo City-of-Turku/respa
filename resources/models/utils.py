@@ -469,9 +469,10 @@ def format_dt_range_alt(language: str, begin, end) -> str:
     return res
 
 
-def build_reservations_ical_file(reservations):
+def build_reservations_ical_file(reservations, include_reserver=True):
     """
-    Return iCalendar file containing given reservations
+    Return iCalendar file containing given reservations.
+    Reserver's name and email are left out if include_reserver is False.
     """
 
     cal = Calendar()
@@ -489,7 +490,7 @@ def build_reservations_ical_file(reservations):
 
         event['summary'] = vText(reservation.resource.name)
 
-        if reservation.reserver_email_address:
+        if include_reserver and reservation.reserver_email_address:
             attendee = vCalAddress(f'MAILTO:{reservation.reserver_email_address}')
             attendee.params['cn'] = vText(reservation.reserver_name)
             event.add('attendee', attendee, encode=0)
@@ -753,3 +754,21 @@ def has_reservation_data_changed(data, instance) -> bool:
             return True
 
     return False
+
+
+STAFF_EMAIL_ALLOWED_DOMAIN = 'turku.fi'
+
+
+def get_non_turku_emails(emails):
+    suffix = '@' + STAFF_EMAIL_ALLOWED_DOMAIN
+    return [email for email in (emails or []) if not email.strip().lower().endswith(suffix)]
+
+
+def warn_about_non_turku_staff_emails(request, emails):
+    from django.contrib import messages
+    invalid = get_non_turku_emails(emails)
+    if invalid:
+        messages.warning(request, gettext(
+            'Staff notification e-mails may contain personal data and must only be sent '
+            'to @turku.fi addresses. Check these addresses: %(emails)s'
+        ) % {'emails': ', '.join(invalid)})

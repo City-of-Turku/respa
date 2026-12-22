@@ -22,6 +22,7 @@ env = environ.Env(
     DATABASE_URL=(str, 'postgis:///respa'),
     SECURE_PROXY_SSL_HEADER=(tuple, None),
     TOKEN_AUTH_ACCEPTED_AUDIENCE=(str, ''),
+    VARAAMO_URL=(str, ''),
     TOKEN_AUTH_SHARED_SECRET=(str, ''),
     MEDIA_ROOT=(environ.Path(), root('media')),
     STATIC_ROOT=(environ.Path(), root('static')),
@@ -166,6 +167,7 @@ if USE_SWAGGER_OPENAPI_VIEW:
 USE_RESPA_EXCHANGE = env('USE_RESPA_EXCHANGE')
 
 TIMMI_API_URL = env('TIMMI_API_URL')
+VARAAMO_URL = env('VARAAMO_URL')
 TIMMI_ADMIN_ID = env('TIMMI_ADMIN_ID')
 TIMMI_USERNAME = env('TIMMI_USERNAME')
 TIMMI_PASSWORD = env('TIMMI_PASSWORD')

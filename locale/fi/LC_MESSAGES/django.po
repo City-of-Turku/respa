@@ -2322,3 +2322,11 @@ msgstr "Tuntematon kirjautumistapa"
 
 msgid "Upload SVG file or paste SVG code."
 msgstr "Lataa SVG-tiedosto tai liitä SVG-koodi."
+
+#, python-format
+msgid ""
+"Staff notification e-mails may contain personal data and must only be sent "
+"to @turku.fi addresses. Check these addresses: %(emails)s"
+msgstr ""
+"Hallinnoijan ilmoitussähköpostit voivat sisältää henkilötietoja, ja ne saa "
+"lähettää vain @turku.fi-osoitteisiin. Tarkista nämä osoitteet: %(emails)s"
