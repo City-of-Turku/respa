@@ -323,3 +323,27 @@ def test_notify_staff_about_reservation_ics_has_no_personal_data(resource_in_uni
     assert 'secret@example.com' not in ics
     assert 'Secret Reserver' not in ics
     assert 'secret@example.com' not in mail.outbox[0].body
+
+
+def test_get_non_turku_emails():
+    from resources.models.utils import get_non_turku_emails
+    emails = ['a@turku.fi', 'B@TURKU.FI', 'c@gmail.com', 'd@turku.fi.example.com', 'e@sub.turku.fi']
+    assert get_non_turku_emails(emails) == ['c@gmail.com', 'd@turku.fi.example.com', 'e@sub.turku.fi']
+    assert get_non_turku_emails(None) == []
+
+
+@override_settings(RESPA_MAILS_ENABLED=True)
+@pytest.mark.django_db
+def test_notify_staff_warns_about_non_turku_address(resource_in_unit, user, caplog):
+    resource_in_unit.resource_staff_emails = ['staff@turku.fi', 'outside@gmail.com']
+    resource_in_unit.save()
+    NotificationTemplate.objects.language('fi').create(
+        type=NotificationType.RESERVATION_CREATED_OFFICIAL, is_default_template=True,
+        short_message='short', subject='subject', body='Go to Varaamo.',
+    )
+    reservation = _personal_reservation(resource_in_unit, user)
+
+    reservation.notify_staff_about_reservation(NotificationType.RESERVATION_CREATED_OFFICIAL)
+
+    assert 'outside@gmail.com' in caplog.text
+    assert 'staff@turku.fi' not in caplog.text

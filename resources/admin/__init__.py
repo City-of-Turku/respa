@@ -33,7 +33,7 @@ from ..models import (
     Unit, UnitAuthorization, UnitIdentifier, UnitGroup, UnitGroupAuthorization,
     UniversalFormFieldType, ResourceUniversalField, ResourceUniversalFormOption, ResourcePublishDate
 )
-from ..models.utils import generate_id
+from ..models.utils import generate_id, warn_about_non_turku_staff_emails
 from munigeo.models import Municipality
 from rest_framework.authtoken.admin import Token
 from respa_admin.forms import RespaMultiEmailField
@@ -240,6 +240,7 @@ class ResourceAdmin(PopulateCreatedAndModifiedMixin, CommonExcludeMixin,
     def save_related(self, request, form, formsets, change):
         super().save_related(request, form, formsets, change)
         form.instance.update_opening_hours()
+        warn_about_non_turku_staff_emails(request, form.instance.resource_staff_emails)
 
     def get_form(self, request, obj=None, **kwargs):
         form = super().get_form(request, obj=obj, **kwargs)

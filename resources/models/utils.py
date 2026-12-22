@@ -754,3 +754,21 @@ def has_reservation_data_changed(data, instance) -> bool:
             return True
 
     return False
+
+
+STAFF_EMAIL_ALLOWED_DOMAIN = 'turku.fi'
+
+
+def get_non_turku_emails(emails):
+    suffix = '@' + STAFF_EMAIL_ALLOWED_DOMAIN
+    return [email for email in (emails or []) if not email.strip().lower().endswith(suffix)]
+
+
+def warn_about_non_turku_staff_emails(request, emails):
+    from django.contrib import messages
+    invalid = get_non_turku_emails(emails)
+    if invalid:
+        messages.warning(request, gettext(
+            'Staff notification e-mails may contain personal data and must only be sent '
+            'to @turku.fi addresses. Check these addresses: %(emails)s'
+        ) % {'emails': ', '.join(invalid)})

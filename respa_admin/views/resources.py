@@ -42,7 +42,7 @@ from respa_admin.forms import (
     get_resource_publish_date_formset
 )
 from respa_admin.views.base import PeriodMixin
-from resources.models.utils import log_entry, generate_id
+from resources.models.utils import log_entry, generate_id, warn_about_non_turku_staff_emails
 
 import json
 
@@ -378,6 +378,7 @@ class SaveResourceView(ExtraContextMixin, PeriodMixin, CreateView):
 
     def get_success_url(self, **kwargs):
         messages.success(self.request, 'Resurssi tallennettu')
+        warn_about_non_turku_staff_emails(self.request, self.object.resource_staff_emails)
         return reverse_lazy('respa_admin:edit-resource', kwargs={
             self.pk_url_kwarg: self.object.id,
         })

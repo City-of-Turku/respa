@@ -23,6 +23,7 @@ from .base import ModifiableModel, NameIdentifiedModel
 from .resource import generate_access_code, validate_access_code
 from .resource import Resource
 from .utils import (
+    get_non_turku_emails,
     get_dt, save_dt, is_valid_time_slot, humanize_duration, send_respa_mail, send_respa_sms,
     DEFAULT_LANG, localize_datetime, format_dt_range, format_dt_range_alt, build_reservations_ical_file,
     get_order_quantity, get_order_tax_price, get_order_pretax_price, get_payment_requested_waiting_time,
@@ -822,6 +823,10 @@ class Reservation(ModifiableModel):
 
     def notify_staff_about_reservation(self, notification):
         if self.resource.resource_staff_emails:
+            external = get_non_turku_emails(self.resource.resource_staff_emails)
+            if external:
+                logger.warning('Resource %s staff notification addresses outside @turku.fi: %s',
+                               self.resource_id, ', '.join(external))
             attachment = ('reservation.ics', build_reservations_ical_file([self], include_reserver=False), 'text/calendar')
             for email in self.resource.resource_staff_emails:
                 self.send_reservation_mail(notification, staff_email=email, attachments=[attachment])
